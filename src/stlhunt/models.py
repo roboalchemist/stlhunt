@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel
 
 
-class FileFormat(str, Enum):
+class FileFormat(StrEnum):
     STL = "stl"
     OBJ = "obj"
     STEP = "step"
@@ -17,7 +17,7 @@ class FileFormat(str, Enum):
     OTHER = "other"
 
 
-class SourceName(str, Enum):
+class SourceName(StrEnum):
     THINGIVERSE = "thingiverse"
     PRINTABLES = "printables"
     MYMINIFACTORY = "mmf"

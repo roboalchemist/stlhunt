@@ -281,9 +281,9 @@ class TestMainGetCommand:
         with patch("stlhunt.main._get_async", new=_fake_get):
             with patch(
                 "asyncio.run",
-                side_effect=lambda coro: asyncio.get_event_loop().run_until_complete(coro)
-                if False
-                else detail,
+                side_effect=lambda coro: (
+                    asyncio.get_event_loop().run_until_complete(coro) if False else detail
+                ),
             ):
                 # Use a simpler approach — patch the whole async chain
                 pass
