@@ -502,28 +502,41 @@ def stdout_is_tty() -> bool:
 
 
 _ACTIVE_OUTPUT_HANDLE: Any = None
+_ORIGINAL_STDOUT: Any = None
 
 
 def redirect_stdout_to_file(path: Path | str) -> Path:
-    """Redirect stdout to *path* for the rest of this process invocation."""
-    global _ACTIVE_OUTPUT_HANDLE
+    """Redirect stdout to *path* for the rest of this process invocation.
+
+    The previous ``sys.stdout`` object is kept alive in a module global so an
+    outer capture wrapper (Click/Typer ``CliRunner``, pytest ``capsys``, or an
+    embedding process) is not garbage-collected and closed while redirected.
+    """
+    global _ACTIVE_OUTPUT_HANDLE, _ORIGINAL_STDOUT
     out_path = Path(path).expanduser()
+    if _ACTIVE_OUTPUT_HANDLE is not None:
+        _close_output_handle()
     try:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         handle = out_path.open("w", encoding="utf-8")
     except OSError as exc:
         fail(f"Cannot open output file {out_path}: {exc}", code="OUTPUT_ERROR", exit_code=3)
     _ACTIVE_OUTPUT_HANDLE = handle
+    _ORIGINAL_STDOUT = sys.stdout
     sys.stdout = handle
     atexit.register(_close_output_handle)
     return out_path
 
 
 def _close_output_handle() -> None:
-    global _ACTIVE_OUTPUT_HANDLE
-    if _ACTIVE_OUTPUT_HANDLE is not None:
+    global _ACTIVE_OUTPUT_HANDLE, _ORIGINAL_STDOUT
+    handle = _ACTIVE_OUTPUT_HANDLE
+    if handle is not None:
+        if _ORIGINAL_STDOUT is not None and sys.stdout is handle:
+            sys.stdout = _ORIGINAL_STDOUT
         try:
-            _ACTIVE_OUTPUT_HANDLE.close()
+            handle.close()
         except OSError:
             pass
         _ACTIVE_OUTPUT_HANDLE = None
+        _ORIGINAL_STDOUT = None

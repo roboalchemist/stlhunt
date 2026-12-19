@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -115,8 +117,26 @@ endsolid cube
 
 
 def _has_pyvista() -> bool:
-    """Return True when pyvista is importable."""
-    return importlib.util.find_spec("pyvista") is not None
+    """Return True when PyVista can render headlessly in this environment.
+
+    Importing PyVista is not enough: on headless Linux (CI) the default VTK
+    build has no GL context and ``plotter.screenshot`` segfaults. Only run the
+    real-render integration test when a display/OSMesa-capable VTK is present.
+    """
+    if importlib.util.find_spec("pyvista") is None:
+        return False
+    if sys.platform == "linux" and not (
+        os.environ.get("DISPLAY") or os.environ.get("PYVISTA_OFF_SCREEN")
+    ):
+        return False
+    try:
+        import pyvista as pv
+
+        plotter = pv.Plotter(off_screen=True)
+        plotter.close()
+    except Exception:
+        return False
+    return True
 
 
 def _make_fake_render_stl(output_paths_override: list[Path] | None = None):
