@@ -1,0 +1,53 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+*.cover
+
+# Linting
+.ruff_cache/
+
+# Distribution
+dist/
+*.whl
+*.tar.gz
+
+# Editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# hatch
+.hatch/
+
+# Local secrets / session state
+.env
+.env.*
+*.pem
+*.key
+cookies.json
+*.session.json
+*-session.json
+*_state.json
+config.json
+*.log

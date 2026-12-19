@@ -1,0 +1,40 @@
+name: Bump Homebrew Formula
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Update formula
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}  # PAT with repo scope for homebrew-tap
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          VERSION="${TAG#v}"
+          REVISION="$(git rev-parse HEAD)"
+          AUTH="$(printf 'x-access-token:%s' "${HOMEBREW_TAP_TOKEN}" | base64 -w0)"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            clone "https://github.com/${GITHUB_REPOSITORY_OWNER}/homebrew-tap.git" tap
+          cd tap
+          sed -i "s|tag:      \"v[^\"]*\"|tag:      \"${TAG}\"|" Formula/stlhunt.rb
+          sed -i "s|revision: \"[0-9a-f]*\"|revision: \"${REVISION}\"|" Formula/stlhunt.rb
+          sed -i "s|version \"[^\"]*\"|version \"${VERSION}\"|" Formula/stlhunt.rb
+          git add Formula/stlhunt.rb
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "stlhunt: bump to ${VERSION}"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            pull --rebase origin master
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            push origin HEAD:master

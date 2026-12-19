@@ -1,0 +1,107 @@
+# stlhunt
+
+> CLI for searching, downloading, and visualizing 3D printing / CAD files
+
+stlhunt searches 29 sources: 22 marketplace/gallery/dataset platforms
+(Thingiverse, Printables, MyMiniFactory, Cults3D, Thangs, Pinshape, Fab,
+MakerWorld, MakerOnline, CGTrader, GrabCAD, NASA 3D, NIH 3D, Smithsonian,
+TraceParts, Creality Cloud, YouMagine, Threeding, TurboSquid, 3D Warehouse,
+Tinkercad, CNCKing) and 7 open CAD repositories (FreeCAD-library, SparkFun
+3D_Models, Prusa i3, MuJoCo Menagerie, VoronDesign, KiCad packages3D,
+Gazebo Fuel). It downloads STL/CAD files and images, bulk-fetches 84
+open-license CAD, ECAD, robotics/simulation, and research datasets, renders STL models to
+isometric PNG views via PyVista, builds self-contained HTML galleries + image
+walls with Pillow, and uses Claude Vision (Haiku) to assess model fit.
+
+## Install
+
+Requires Python 3.11+. stlhunt is not yet published on PyPI; install from
+source (`pip install .` or editable `make build`). A Homebrew formula template
+lives in `docs/brew-formula.rb`.
+
+## Commands
+
+- search: multi-source query, `--source all|open|thingiverse|printables|mmf|cults3d|thangs|pinshape|fab|makerworld|makeronline|cgtrader|nih3d|grabcad|nasa3d|smithsonian|freecad|sparkfun|prusa|mujoco|voron|kicad|gazebo|traceparts|crealitycloud|youmagine|threeding|turbosquid|3dwarehouse|tinkercad|cncking`, `--limit N` (omitted = each source's natural website page size: Printables 36, MakerWorld 20, GrabCAD 100, Thingiverse 20, MMF 100, Cults3D 48, Thangs 50, Pinshape 12, Fab 24, Creality Cloud 20, YouMagine 20, MakerOnline 20, Threeding 24, TurboSquid 50, 3D Warehouse 64, Tinkercad 60, CNCKing 9, CGTrader 120, Smithsonian 24, NIH 3D 50, NASA 3D 100, TraceParts 40, Gazebo 20, KiCad 100, other open repos 100), `--format json|table`, `--free` (only results known free, `is_free=true`; excludes paid/unknown), auto temp search-page folder with parallel-downloaded thumbnails + `collage.png` + `collage_manifest.json` (paths printed; with `--format json` paths go to stderr; `--collage PATH` overrides collage location/manifest `<stem>_manifest.json`, `--no-collage` opts out; `--collage-cols N` default 4, `--collage-size N` default 256); JSON results include `price`/`currency`/`is_free`/`open_priced` (Cults3D populates them; defaults `null`/`null`/`null`/`false`); HTTP via curl_cffi Chrome impersonation sharing `~/.config/stlhunt/cookies.json`
+- get: fetch model details by `source:id` or URL, `--format json|table`
+- download: download model files + up to 5 images into `{source}_{id}/` subdir, `--dest DIR` (default `.`), `--no-images`, `--no-stl`, `--format json|table`; TraceParts/GrabCAD use authenticated download flows
+- bulk list/info/fetch: 84 curated open-license sources (19 mechanical, 8 ecad, 21 robotics, 36 research; includes CAD/robotics/SimReady datasets such as `cadgenbench`, `cad-recode`, `cad-1000-hours`, `zero-to-cad`, `mfcad-plus-plus`, `deepcad`, `text2cad`, `omni-cad`, `benchcad`, `cadengbench`, `cadquarry`, `usdcraft-10k`, `simready-assets`, `ycb`, `robocasa`, `bolts`, `adafruit-cad-parts`); inspect one or bulk-fetch a source or `all` (`--dest DIR` default `~/Downloads/stlhunt/bulk`, `--dry-run`, `--force`, repeatable `--include GLOB`, `--format json|table`)
+- render: STL to isometric PNG via PyVista, `--output FILE`, `--angles N` (1=iso, 3=iso+xy+xz, N=orbital), `--size 512`, `--bg hex` (default `#2b2b2b`), `--format json|table`
+- gallery: base64 HTML index + mosaic wall PNG from directory (default `.`), `--output HTML`, `--cols 4`, `--wall/--no-wall`, `--render-stl`, `--thumb-size 256`, `--format json|table`
+- assess: Claude Vision fit assessment of images in a dir or model ref/URL (downloads model to temp first), `--prompt TEXT`, `--model MODEL` (default `claude-haiku-4-5-20251001`), `--max-images 10`, `--format json|table`; requires `ANTHROPIC_API_KEY`
+- config get/set/list: manage credentials and settings; secrets masked in `get`/`list`; `list` supports `--format json|table`
+- sources list/info/proxy-test: list sources with auth/availability status (`list --format json|table`), inspect one, or test configured proxy egress (`proxy-test --source NAME`)
+- auth status/set/import-state/import-cookies: view masked auth slots (`status --format json|table`), set token/cookie for `thingiverse|grabcad|cgtrader|mmf|cults3d|printables|makerworld|traceparts|webshare`, import Playwright/camoufox storage state (`printables|makerworld|traceparts|grabcad|thingiverse|mmf`), or import cookies from file/browser (`thingiverse|grabcad|cgtrader`); all mutating auth/config commands accept `--dry-run` to validate and preview without writing
+- skill add/print: install to `~/.claude/skills/stlhunt/` (or `--dest DIR`, with `--dry-run`) or print the Claude Code skill
+- version / `--version`: print version + copyright + MIT license; docs: print embedded README to stdout
+- completion `[bash|zsh|fish]`: print a real shell-completion script (Typer built-in `--show-completion` / `--install-completion` also available)
+- Global agent flags (root or subcommand): `--json/-j`, `--plaintext/-p`, `--fields LIST`, `--jq EXPR`, `--no-color`, `--verbose/-v`, `--quiet/-q`, `--silent`, `--debug`, `--output/-o FILE` (`render`/`gallery` use `-o` for their own output path after the command). `stdout` = data only; `stderr` = progress/warnings/errors. JSON-mode errors are structured JSON. Exit codes: 0 success, 1 user error, 2 usage error, 3 system/runtime error. Mutating commands (`download`, `render`, `gallery`, `bulk fetch`, `config set`, `auth set|import-state|import-cookies`, `skill add`) support `--dry-run`.
+- Docs/config: `stlhunt docs` prints README; configuration schema in `docs/config.md`; `stlhunt completion bash|zsh|fish` prints completion script.
+## Configuration
+
+Credential precedence: env vars (`STLHUNT_MMF_API_KEY`, `STLHUNT_CULTS3D_API_KEY`,
+`STLHUNT_CULTS3D_USERNAME`, `STLHUNT_THINGIVERSE_TOKEN`,
+`STLHUNT_CGTRADER_API_TOKEN`, `STLHUNT_SMITHSONIAN_API_KEY`,
+`STLHUNT_PRINTABLES_TOKEN`, `STLHUNT_PRINTABLES_SESSION_COOKIE`,
+`STLHUNT_MAKERWORLD_SESSION_COOKIE`, `STLHUNT_GRABCAD_SESSION_COOKIE`,
+`STLHUNT_TRACEPARTS_SESSION_COOKIE`, `STLHUNT_TRACEPARTS_EMAIL`,
+`STLHUNT_TRACEPARTS_PASSWORD`, `STLHUNT_TRACEPARTS_FORMAT`,
+`STLHUNT_PROXY_URL`, `STLHUNT_WEBSHARE_API_KEY`) -> optional gopass under
+`env/STLHUNT_*` -> `~/.config/stlhunt/config.json` (mode 0600). Session cookies
+and server-refreshed cookies persist in `~/.config/stlhunt/cookies.json`.
+`ANTHROPIC_API_KEY` is required for `assess`. Preference fields
+(`default_format`, `default_limit`, `download_dir`, `render_size`,
+`render_angles`) are stored but not currently applied by the CLI; pass flags.
+Full configuration schema and file modes: `docs/config.md`.
+
+## Source Availability
+
+- No auth required (search): Printables, Thangs, Pinshape, Fab, MakerWorld, MakerOnline, GrabCAD, NASA 3D, NIH 3D, Smithsonian, Creality Cloud, YouMagine, Threeding, TurboSquid, 3D Warehouse, Tinkercad, CNCKing, and all 7 open repos (`freecad`, `sparkfun`, `prusa`, `mujoco`, `voron`, `kicad`, `gazebo`)
+- Printables: anonymous GraphQL; optional bearer token/cookie raises rate limits (`stlhunt auth set printables <token>` or `stlhunt auth import-state printables <storage_state.json>`)
+- MakerWorld: search/detail anonymous (Cloudflare may require proxy/cookie); optional session cookie via `stlhunt auth import-state makerworld <storage_state.json>`; no file download URLs via API
+- Thangs: search anonymous; downloads require Thangs account/JWT
+- MyMiniFactory: API key (`mmf_api_key`) OR website session from strictly headless `python tools/myminifactory_login.py` (email/password env vars, flags, or `--op-item myminifactory --vault <vault>`; validates `/settings/profile`, writes `myminifactory_state.json` atomically, auto-imports cookies + `mmf_session_cookie`); session fallback uses website `/api/search`, `/object/<id>` page parsing, and `/download/<id>` ZIP (free downloads; included filenames in metadata); manual `stlhunt auth import-state mmf <state.json>`
+- Cults3D: username + API key required, no file downloads (DRM-restricted); exposes `price`/`currency`/`is_free`/`open_priced` and supports `--free`
+- Thingiverse: strictly headless website login helper `python tools/thingiverse_login.py` (email/password env vars, flags, or `--op-item Thingiverse --vault <vault>`; optional browser extra) validates the v2 session JWT + cookies, writes `thingiverse_state.json` atomically, and auto-imports into config + unified cookie store; manual `stlhunt auth import-state thingiverse <state.json>`; legacy OAuth/API tokens still work
+- CGTrader: API token required (`STLHUNT_CGTRADER_API_TOKEN` / `cgtrader_api_token`); official REST API
+- Smithsonian: optional API key (`smithsonian_api_key`); uses `DEMO_KEY` when unset
+- Fab: public listing JSON API; downloads require Fab account/entitlement
+- Pinshape: public items search API + item HTML; public STL links when available
+- Creality Cloud: public cxy search/detail API; downloads require account (encrypted)
+- YouMagine: public HTML, 20/page; files downloaded externally
+- Threeding: public HTML, 24/page; downloads require sign-in
+- TurboSquid: public HTML, 50/page (max 200); DataDome 403 degrades gracefully to empty results; downloads need account token
+- 3D Warehouse: public search/detail, 64/page (max 1000); downloads need SketchUp account
+- Tinkercad: public gallery search/detail, 60/page; STL export needs account
+- CNCKing: WooCommerce Store API, 9/page (max 100); purchases/downloads external
+- MakerOnline: public search/detail API; downloads require account
+- GrabCAD: search anonymous; full details/downloads require `_grabcad_session` cookie via login helper (`python tools/grabcad_login.py --headless` with email/password env vars or `--email`/`--password`) then `stlhunt auth import-state grabcad <state.json>`
+- TraceParts: browser session cookies required; strictly headless helper `python tools/traceparts_login.py` waits out MTCaptcha/WAF checkpoints, validates `apollo_auth`+`aws-waf-token`, writes state atomically (0600), and auto-imports into `~/.config/stlhunt/cookies.json` + traceparts_session_cookie (`--no-import` to only save state); manual `stlhunt auth import-state traceparts <state.json>` also supported; rotated cookies persist in unified store; format via `stlhunt config set traceparts_format stl|step|iges|3mf`; proprietary on-demand design-use only
+- Open CAD libraries (`freecad`, `sparkfun`, `prusa`, `mujoco`, `voron`, `kicad`, `gazebo`): excluded from `--source all`; query by name or `--source open`
+- Bulk catalog (84 sources): check licenses/gating/size in `bulk info <name>`; non-commercial/gated entries are common; `external`/manual entries include `abc-dataset`, `cadengbench-fusion`, `cadquarry`, `deepcad`, `fusion360-gallery`, `gazebo-fuel`, `mfcad-plus-plus`, `modelnet`, `nih-3d`, `partnet`, `partnet-mobility`, `shapenet`, `simready-assets`, `sketchgraphs`, `text2cad`, `tmcad`, `usdcraft-10k`, `usdcraft-daily-10k`; large git clones include `cad-1000-hours`, `cad-recode`, `omni-cad`, `zero-to-cad`, `zero-to-cad-100k`; use `--dry-run` first
+
+## Rendering Requirements
+
+- macOS: PyVista works out of the box
+- Linux headless: requires vtk-osmesa instead of vtk (`pip uninstall vtk && pip install vtk-osmesa`)
+
+## Output Formats
+
+`--format json|table` is supported by search, get, download, render, gallery,
+assess, bulk list/info/fetch, sources list, config list, and auth status. JSON
+output is structured; table output uses rich.
+
+## Model Reference Format
+
+`source:id` works for all 29 sources, e.g. `mmf:12345`, `thingiverse:99999`,
+`printables:67890`, `cults3d:slug`. stlhunt also parses URLs from Thingiverse,
+Printables, MyMiniFactory, Cults3D, CGTrader, NIH 3D, GrabCAD, Thangs, Fab,
+Pinshape, MakerWorld, Creality Cloud, MakerOnline, GitHub open repositories
+(FreeCAD, SparkFun, Prusa, MuJoCo, Voron), GitLab KiCad, TraceParts,
+YouMagine, Threeding, 3D Warehouse, Tinkercad, CNCKing, and Gazebo.
+
+## Docs
+
+- [README](README.md)
+- [Architecture](docs/architecture.md)
+- [Source APIs](docs/sources.md)
+- [Commands reference](skill/reference/commands.md)
